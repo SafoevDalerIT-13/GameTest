@@ -1,71 +1,468 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
-    <style> body { margin: 0; overflow: hidden; background: #71c5cf; } </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minecraft: Крипер-коллектор</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a1a, #0a1a0a);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Minecraft', 'Courier New', monospace;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        .game-container {
+            text-align: center;
+            padding: 20px;
+            background: #2a3a2a;
+            border: 8px solid #5a6a5a;
+            border-radius: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), inset 0 0 30px #3a4a3a;
+        }
+        
+        canvas {
+            display: block;
+            margin: 0 auto;
+            width: 500px;
+            height: 500px;
+            border: 6px solid #5a6a5a;
+            border-radius: 20px;
+            background: #7c8c7c;
+            box-shadow: inset 0 0 50px #2a3a2a;
+            image-rendering: pixelated;
+            cursor: none;
+        }
+        
+        .score-panel {
+            margin-top: 20px;
+            padding: 15px;
+            background: #3a4a3a;
+            border: 4px solid #5a6a5a;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-around;
+            font-size: 24px;
+            color: #d4f0d4;
+            text-shadow: 3px 3px 0 #1a2a1a;
+            letter-spacing: 2px;
+        }
+        
+        .score, .lives {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .emoji {
+            font-size: 32px;
+            filter: drop-shadow(2px 2px 0 #1a2a1a);
+        }
+        
+        .restart-btn {
+            background: #4a5a4a;
+            border: 4px solid #6b8c6b;
+            color: #d4f0d4;
+            font-size: 20px;
+            padding: 10px 30px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-family: 'Minecraft', 'Courier New', monospace;
+            text-shadow: 2px 2px 0 #1a2a1a;
+            box-shadow: 0 5px 0 #2a3a2a;
+            transition: 0.1s;
+            margin-top: 15px;
+        }
+        
+        .restart-btn:hover {
+            background: #5a6b5a;
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #2a3a2a;
+        }
+        
+        .restart-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #2a3a2a;
+        }
+        
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .game-over-content {
+            background: #3a4a3a;
+            border: 8px solid #5a6a5a;
+            border-radius: 30px;
+            padding: 40px;
+            text-align: center;
+            color: #d4f0d4;
+            font-size: 32px;
+            text-shadow: 4px 4px 0 #1a2a1a;
+            box-shadow: 0 20px 40px black;
+            animation: popIn 0.3s;
+        }
+        
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .controls {
+            color: #b4c8b4;
+            font-size: 16px;
+            margin-top: 10px;
+            text-shadow: 1px 1px 0 #1a2a1a;
+        }
+    </style>
 </head>
 <body>
-<script>
-const config = {
-    type: Phaser.AUTO,
-    width: 400,
-    height: 600,
-    physics: { default: 'arcade', arcade: { gravity: { y: 1000 } } },
-    scene: { preload, create, update }
-};
-
-const game = new Phaser.Game(config);
-let bird, pipes, score = 0, scoreText;
-
-function preload() {
-    // Генерируем графику кодом, чтобы не искать картинки
-    this.textures.addCanvas('bird', createSquare(30, 30, '#ffff00'));
-    this.textures.addCanvas('pipe', createSquare(50, 400, '#75ff75'));
-}
-
-function createSquare(w, h, color) {
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, w, h);
-    return canvas;
-}
-
-function create() {
-    bird = this.physics.add.sprite(100, 245, 'bird');
-    pipes = this.physics.add.group();
+    <div class="game-container">
+        <canvas id="gameCanvas" width="500" height="500"></canvas>
+        
+        <div class="score-panel">
+            <div class="score">
+                <span class="emoji">💎</span>
+                <span id="scoreValue">0</span>
+            </div>
+            <div class="lives">
+                <span class="emoji">❤️</span>
+                <span id="livesValue">3</span>
+            </div>
+        </div>
+        
+        <button class="restart-btn" onclick="resetGame()">▶ Новая игра</button>
+        <div class="controls">Управляй Крипером мышкой! Собирай 💎, беги от ☠</div>
+    </div>
     
-    // Прыжок по клику/тапу
-    this.input.on('pointerdown', () => { bird.setVelocityY(-350); });
+    <div class="game-over" id="gameOver">
+        <div class="game-over-content">
+            <div>☠ GAME OVER ☠</div>
+            <div style="font-size: 24px; margin: 20px 0;">Твой счёт: <span id="finalScore">0</span></div>
+            <button class="restart-btn" onclick="resetGame()">Играть снова</button>
+        </div>
+    </div>
 
-    // Создание труб каждые 1.5 сек
-    this.time.addEvent({ delay: 1500, callback: addPipe, callbackScope: this, loop: true });
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false; // Пиксельный стиль
 
-    scoreText = this.add.text(16, 16, 'Score: 0', { fontSize: '32px', fill: '#000' });
-    this.physics.add.collider(bird, pipes, restartGame, null, this);
-}
-
-function update() {
-    if (bird.y > 600 || bird.y < 0) restartGame.call(this);
-}
-
-function addPipe() {
-    const hole = Math.floor(Math.random() * 5) + 1;
-    for (let i = 0; i < 10; i++) {
-        if (i !== hole && i !== hole + 1) {
-            const pipe = pipes.create(400, i * 60 + 30, 'pipe');
-            pipe.body.allowGravity = false;
-            pipe.setVelocityX(-200);
-            pipe.checkWorldBounds = true;
-            pipe.outOfBoundsKill = true;
+        // Игровые переменные
+        let player = {
+            x: 250,
+            y: 250,
+            size: 30,
+            speed: 5
+        };
+        
+        let emeralds = [];
+        let skeletons = [];
+        let score = 0;
+        let lives = 3;
+        let gameRunning = true;
+        let gameLoop;
+        
+        // Спрайты (рисуем пиксельную графику кодом)
+        function drawCreeper(x, y, size) {
+            const s = size / 10; // масштабный коэффициент
+            
+            // Тело (зелёное)
+            ctx.fillStyle = '#2e8b2e';
+            ctx.fillRect(x - size/2, y - size/2, size, size);
+            
+            // Тёмные пятна (текстура)
+            ctx.fillStyle = '#1e5c1e';
+            ctx.fillRect(x - size/3, y - size/3, size/5, size/5);
+            ctx.fillRect(x + size/6, y - size/3, size/5, size/5);
+            ctx.fillRect(x - size/3, y + size/6, size/5, size/5);
+            ctx.fillRect(x + size/6, y + size/6, size/5, size/5);
+            
+            // Лицо
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x - size/4, y - size/6, size/10, size/6); // левый глаз
+            ctx.fillRect(x + size/8, y - size/6, size/10, size/6); // правый глаз
+            
+            // Рот (характерный для крипера)
+            ctx.fillRect(x - size/5, y + size/15, size/15, size/10);
+            ctx.fillRect(x - size/12, y + size/15, size/15, size/10);
+            ctx.fillRect(x + size/20, y + size/15, size/15, size/10);
+            ctx.fillRect(x + size/7, y + size/15, size/15, size/10);
         }
-    }
-    score += 1;
-    scoreText.setText('Score: ' + score);
-}
-
-function restartGame() { this.scene.restart(); score = 0; }
-</script>
+        
+        function drawEmerald(x, y, size) {
+            const s = size / 12;
+            
+            // Основной изумруд
+            ctx.fillStyle = '#3fb53f';
+            ctx.beginPath();
+            ctx.moveTo(x, y - size/2);
+            ctx.lineTo(x + size/3, y - size/6);
+            ctx.lineTo(x + size/3, y + size/6);
+            ctx.lineTo(x, y + size/2);
+            ctx.lineTo(x - size/3, y + size/6);
+            ctx.lineTo(x - size/3, y - size/6);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Блик
+            ctx.fillStyle = '#7fff7f';
+            ctx.beginPath();
+            ctx.moveTo(x - size/8, y - size/4);
+            ctx.lineTo(x, y - size/3);
+            ctx.lineTo(x + size/8, y - size/4);
+            ctx.fill();
+        }
+        
+        function drawSkeleton(x, y, size) {
+            // Череп
+            ctx.fillStyle = '#e8e8e8';
+            ctx.fillRect(x - size/3, y - size/3, size/1.5, size/1.5);
+            
+            // Глаза
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x - size/5, y - size/6, size/10, size/8);
+            ctx.fillRect(x + size/10, y - size/6, size/10, size/8);
+            
+            // Тело
+            ctx.fillStyle = '#c0c0c0';
+            ctx.fillRect(x - size/4, y, size/2, size/1.2);
+            
+            // Кости
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            
+            // Руки
+            ctx.beginPath();
+            ctx.moveTo(x - size/2, y + size/4);
+            ctx.lineTo(x - size/1.2, y + size/2);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(x + size/2, y + size/4);
+            ctx.lineTo(x + size/1.2, y + size/2);
+            ctx.stroke();
+        }
+        
+        function drawBackground() {
+            // Небо (градиент)
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#3a5f3a');
+            gradient.addColorStop(1, '#1a2a1a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Трава/земля (пиксельный паттерн)
+            ctx.fillStyle = '#2d4a2d';
+            for (let i = 0; i < canvas.width; i += 20) {
+                for (let j = 0; j < canvas.height; j += 20) {
+                    if ((i + j) % 40 === 0) {
+                        ctx.fillStyle = '#3a5f3a';
+                        ctx.fillRect(i, j, 10, 10);
+                    }
+                }
+            }
+        }
+        
+        // Создание объектов
+        function spawnEmerald() {
+            emeralds.push({
+                x: Math.random() * (canvas.width - 40) + 20,
+                y: Math.random() * (canvas.height - 40) + 20,
+                size: 20,
+                collected: false
+            });
+        }
+        
+        function spawnSkeleton() {
+            let side = Math.floor(Math.random() * 4);
+            let x, y;
+            
+            switch(side) {
+                case 0: x = -30; y = Math.random() * canvas.height; break;
+                case 1: x = canvas.width + 30; y = Math.random() * canvas.height; break;
+                case 2: x = Math.random() * canvas.width; y = -30; break;
+                case 3: x = Math.random() * canvas.width; y = canvas.height + 30; break;
+            }
+            
+            skeletons.push({
+                x: x,
+                y: y,
+                size: 35,
+                speed: 1.5 + Math.random() * 1.5,
+                targetX: player.x,
+                targetY: player.y
+            });
+        }
+        
+        // Обновление игры
+        function update() {
+            if (!gameRunning) return;
+            
+            // Движение скелетов к игроку
+            skeletons.forEach(skel => {
+                let dx = player.x - skel.x;
+                let dy = player.y - skel.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                
+                if (distance > 0) {
+                    skel.x += (dx / distance) * skel.speed;
+                    skel.y += (dy / distance) * skel.speed;
+                }
+            });
+            
+            // Проверка столкновения со скелетами
+            skeletons = skeletons.filter(skel => {
+                let dx = player.x - skel.x;
+                let dy = player.y - skel.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                
+                if (distance < (player.size/2 + skel.size/2)) {
+                    lives--;
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                    return false; // удаляем скелета
+                }
+                return true;
+            });
+            
+            // Проверка сбора изумрудов
+            emeralds = emeralds.filter(em => {
+                let dx = player.x - em.x;
+                let dy = player.y - em.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                
+                if (distance < player.size/2 + em.size/2) {
+                    score += 10;
+                    document.getElementById('scoreValue').textContent = score;
+                    return false; // удаляем собранный изумруд
+                }
+                return true;
+            });
+            
+            // Спавн объектов
+            if (Math.random() < 0.02) spawnEmerald();
+            if (Math.random() < 0.01) spawnSkeleton();
+            
+            // Ограничение количества объектов
+            if (emeralds.length > 15) emeralds.shift();
+            if (skeletons.length > 8) skeletons.shift();
+        }
+        
+        // Отрисовка
+        function draw() {
+            drawBackground();
+            
+            // Изумруды
+            emeralds.forEach(em => {
+                drawEmerald(em.x, em.y, em.size);
+            });
+            
+            // Скелеты
+            skeletons.forEach(skel => {
+                drawSkeleton(skel.x, skel.y, skel.size);
+            });
+            
+            // Игрок (Крипер)
+            drawCreeper(player.x, player.y, player.size);
+            
+            // Обновляем жизни в интерфейсе
+            document.getElementById('livesValue').textContent = lives;
+        }
+        
+        // Обработка движения мыши
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameRunning) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            let mouseX = (e.clientX - rect.left) * scaleX;
+            let mouseY = (e.clientY - rect.top) * scaleY;
+            
+            // Ограничение в пределах canvas
+            player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, mouseX));
+            player.y = Math.max(player.size/2, Math.min(canvas.height - player.size/2, mouseY));
+        });
+        
+        // Game Over
+        function gameOver() {
+            gameRunning = false;
+            clearInterval(gameLoop);
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').style.display = 'flex';
+        }
+        
+        // Сброс игры
+        window.resetGame = function() {
+            // Сброс переменных
+            player.x = 250;
+            player.y = 250;
+            emeralds = [];
+            skeletons = [];
+            score = 0;
+            lives = 3;
+            gameRunning = true;
+            
+            document.getElementById('scoreValue').textContent = '0';
+            document.getElementById('livesValue').textContent = '3';
+            document.getElementById('gameOver').style.display = 'none';
+            
+            // Перезапуск цикла
+            if (gameLoop) clearInterval(gameLoop);
+            gameLoop = setInterval(() => {
+                update();
+                draw();
+            }, 1000 / 60); // 60 FPS
+        };
+        
+        // Старт игры
+        resetGame();
+        
+        // Обработка касаний для мобильных устройств
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!gameRunning) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            let touch = e.touches[0];
+            let touchX = (touch.clientX - rect.left) * scaleX;
+            let touchY = (touch.clientY - rect.top) * scaleY;
+            
+            player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, touchX));
+            player.y = Math.max(player.size/2, Math.min(canvas.height - player.size/2, touchY));
+        });
+        
+        canvas.addEventListener('touchstart', (e) => e.preventDefault());
+        
+        // Предотвращаем скролл страницы при игре
+        document.body.addEventListener('touchmove', (e) => {
+            if (e.target === canvas) e.preventDefault();
+        }, { passive: false });
+    </script>
 </body>
 </html>
