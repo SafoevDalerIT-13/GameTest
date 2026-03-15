@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
+    <style> body { margin: 0; overflow: hidden; background: #71c5cf; } </style>
+</head>
+<body>
+<script>
+const config = {
+    type: Phaser.AUTO,
+    width: 400,
+    height: 600,
+    physics: { default: 'arcade', arcade: { gravity: { y: 1000 } } },
+    scene: { preload, create, update }
+};
+
+const game = new Phaser.Game(config);
+let bird, pipes, score = 0, scoreText;
+
+function preload() {
+    // Генерируем графику кодом, чтобы не искать картинки
+    this.textures.addCanvas('bird', createSquare(30, 30, '#ffff00'));
+    this.textures.addCanvas('pipe', createSquare(50, 400, '#75ff75'));
+}
+
+function createSquare(w, h, color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, h);
+    return canvas;
+}
+
+function create() {
+    bird = this.physics.add.sprite(100, 245, 'bird');
+    pipes = this.physics.add.group();
+    
+    // Прыжок по клику/тапу
+    this.input.on('pointerdown', () => { bird.setVelocityY(-350); });
+
+    // Создание труб каждые 1.5 сек
+    this.time.addEvent({ delay: 1500, callback: addPipe, callbackScope: this, loop: true });
+
+    scoreText = this.add.text(16, 16, 'Score: 0', { fontSize: '32px', fill: '#000' });
+    this.physics.add.collider(bird, pipes, restartGame, null, this);
+}
+
+function update() {
+    if (bird.y > 600 || bird.y < 0) restartGame.call(this);
+}
+
+function addPipe() {
+    const hole = Math.floor(Math.random() * 5) + 1;
+    for (let i = 0; i < 10; i++) {
+        if (i !== hole && i !== hole + 1) {
+            const pipe = pipes.create(400, i * 60 + 30, 'pipe');
+            pipe.body.allowGravity = false;
+            pipe.setVelocityX(-200);
+            pipe.checkWorldBounds = true;
+            pipe.outOfBoundsKill = true;
+        }
+    }
+    score += 1;
+    scoreText.setText('Score: ' + score);
+}
+
+function restartGame() { this.scene.restart(); score = 0; }
+</script>
+</body>
+</html>
